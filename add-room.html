@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Đặt lịch phòng học - Quản lý Phòng học</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/reset-css@5.0.2/reset.min.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./assets/css/syle.css" />
+    <link rel="stylesheet" href="./assets/css/style_add_room.css" />
+  </head>
+  <body>
+    <div class="container">
+      <!-- Header -->
+      <header class="header">
+        <h1>Hệ thống Quản lý Lịch Phòng học</h1>
+        <div class="header-actions">
+          <button onclick="window.location.href='add-room.html'" class="btn btn-add">
+            + Đặt lịch phòng
+          </button>
+          <button onclick="window.location.href='profile.html'" class="btn btn-secondary">
+            👤 Thông tin cá nhân
+          </button>
+          <span id="userEmail"></span>
+          <button id="logoutBtn" class="btn btn-secondary">Đăng xuất</button>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="main-content">
+        <section class="form-section">
+          <div id="roomForm">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="roomName">Phòng học:</label>
+                <select id="roomName" required>
+                  <option value="">-- Chọn phòng học --</option>
+                  <option value="Phòng 1">Phòng 1</option>
+                  <option value="Phòng 2">Phòng 2</option>
+                  <option value="Phòng 3">Phòng 3</option>
+                  <option value="Phòng 4">Phòng 4</option>
+                  <option value="Phòng 5">Phòng 5</option>
+                  <option value="Phòng 6">Phòng 6</option>
+                  <option value="Phòng 7">Phòng 7</option>
+                  <option value="Phòng 8">Phòng 8</option>
+                  <option value="Phòng 9">Phòng 9</option>
+                  <option value="Phòng 10">Phòng 10</option>
+                  <option value="Phòng 11">Phòng 11</option>
+                  <option value="Phòng 12">Phòng 12</option>
+                  <option value="Phòng 13">Phòng 13</option>
+                  <option value="Phòng 14">Phòng 14</option>
+                  <option value="Phòng khác">Phòng khác</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="bookingDate">Ngày sử dụng:</label>
+                <input type="date" id="bookingDate" required />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="startTime">Thời gian bắt đầu:</label>
+                <input type="time" id="startTime" required />
+              </div>
+              <div class="form-group">
+                <label for="endTime">Thời gian kết thúc:</label>
+                <input type="time" id="endTime" required />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="purpose">Mục đích sử dụng:</label>
+              <textarea id="purpose" rows="4" required placeholder="Ví dụ: Học lập trình web, Họp nhóm dự án, Ôn thi..."></textarea>
+            </div>
+            <div class="form-group">
+              <label for="notes">Ghi chú:</label>
+              <textarea id="notes" rows="3" placeholder="Ghi chú thêm (không bắt buộc)"></textarea>
+            </div>
+            <div class="form-actions">
+              <button type="button" id="addBtn" class="btn btn-primary">
+                Đặt lịch
+              </button>
+              <button type="button" class="btn btn-secondary" onclick="window.location.href='index.html'">
+                Hủy
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+      
+      <!-- Footer -->
+      <footer class="footer">
+        <div class="footer-content">
+          <p>&copy; 2025 Hệ thống Quản lý Lịch Phòng học. All rights reserved.</p>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+      import {
+        getAuth,
+        onAuthStateChanged,
+        signOut,
+      } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+      import {
+        getFirestore,
+        collection,
+        addDoc,
+      } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyBopXvAD-MSkEv_3IwqllbUA2dUXX3InNs",
+        authDomain: "jsi36-dedb3.firebaseapp.com",
+        projectId: "jsi36-dedb3",
+        storageBucket: "jsi36-dedb3.firebasestorage.app",
+        messagingSenderId: "708584713401",
+        appId: "1:708584713401:web:feb4903c40150ac3ae3f68",
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const db = getFirestore(app);
+
+      let currentUser = null;
+
+      // Kiểm tra đăng nhập
+      onAuthStateChanged(auth, (user) => {
+        if (user) {
+          currentUser = user;
+          document.getElementById("userEmail").textContent = user.email;
+        } else {
+          window.location.href = "login.html";
+        }
+      });
+
+      // Đăng xuất
+      document.getElementById("logoutBtn").addEventListener("click", async () => {
+        await signOut(auth);
+      });
+
+      // Xử lý button thêm lịch
+      document.getElementById("addBtn").addEventListener("click", async () => {
+        const roomName = document.getElementById("roomName").value;
+        const bookingDate = document.getElementById("bookingDate").value;
+        const startTime = document.getElementById("startTime").value;
+        const endTime = document.getElementById("endTime").value;
+        const purpose = document.getElementById("purpose").value.trim();
+        const notes = document.getElementById("notes").value.trim();
+
+        // Validation
+        if (!roomName) {
+          alert("Vui lòng chọn phòng học!");
+          return;
+        }
+        if (!bookingDate) {
+          alert("Vui lòng chọn ngày sử dụng!");
+          return;
+        }
+        if (!startTime || !endTime) {
+          alert("Vui lòng nhập thời gian!");
+          return;
+        }
+        if (startTime >= endTime) {
+          alert("Thời gian kết thúc phải sau thời gian bắt đầu!");
+          return;
+        }
+        if (!purpose) {
+          alert("Vui lòng nhập mục đích sử dụng!");
+          return;
+        }
+
+        const bookingData = {
+          roomName: roomName,
+          bookingDate: bookingDate,
+          startTime: startTime,
+          endTime: endTime,
+          purpose: purpose,
+          notes: notes,
+          userId: currentUser.uid,
+          userEmail: currentUser.email,
+          createdAt: new Date().toISOString(),
+        };
+
+        try {
+          await addDoc(collection(db, "bookings"), bookingData);
+          alert("Đặt lịch thành công!");
+          window.location.href = "index.html";
+        } catch (error) {
+          alert("Có lỗi xảy ra: " + error.message);
+        }
+      });
+    </script>
+  </body>
+</html>

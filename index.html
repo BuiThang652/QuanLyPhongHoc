@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quản lý Phòng học</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/reset-css@5.0.2/reset.min.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./assets/css/syle.css" />
+    <link rel="stylesheet" href="./assets/css/style_index.css" />
+  </head>
+  <body>
+    <div class="container">
+      <!-- Header -->
+      <header class="header">
+        <h1>Hệ thống Quản lý Lịch Phòng học</h1>
+        <div class="header-actions">
+          <button onclick="window.location.href='add-room.html'" class="btn btn-add">
+            + Đặt lịch phòng
+          </button>
+          <button onclick="window.location.href='profile.html'" class="btn btn-secondary">
+            👤 Thông tin cá nhân
+          </button>
+          <span id="userEmail"></span>
+          <button id="logoutBtn" class="btn btn-secondary">Đăng xuất</button>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="main-content">
+        <!-- Danh sách lịch đặt phòng -->
+        <section class="list-section">
+          <h2>Danh sách lịch đặt phòng</h2>
+          <div class="search-box">
+            <input type="text" id="searchInput" placeholder="Tìm kiếm theo phòng, mục đích..." />
+          </div>
+          <div id="roomsList" class="rooms-list"></div>
+        </section>
+      </main>
+      
+      <!-- Footer -->
+      <footer class="footer">
+        <div class="footer-content">
+          <p>&copy; 2025 Hệ thống Quản lý Lịch Phòng học. All rights reserved.</p>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+      import {
+        getAuth,
+        onAuthStateChanged,
+        signOut,
+      } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+      import {
+        getFirestore,
+        collection,
+        addDoc,
+        getDocs,
+        doc,
+        updateDoc,
+        deleteDoc,
+        query,
+        orderBy,
+      } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyBopXvAD-MSkEv_3IwqllbUA2dUXX3InNs",
+        authDomain: "jsi36-dedb3.firebaseapp.com",
+        projectId: "jsi36-dedb3",
+        storageBucket: "jsi36-dedb3.firebasestorage.app",
+        messagingSenderId: "708584713401",
+        appId: "1:708584713401:web:feb4903c40150ac3ae3f68",
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const db = getFirestore(app);
+
+      let currentUser = null;
+
+      // Kiểm tra đăng nhập
+      onAuthStateChanged(auth, (user) => {
+        if (user) {
+          currentUser = user;
+          document.getElementById("userEmail").textContent = user.email;
+          loadRooms();
+        } else {
+          window.location.href = "login.html";
+        }
+      });
+
+      // Đăng xuất
+      document.getElementById("logoutBtn").addEventListener("click", async () => {
+        await signOut(auth);
+      });
+
+      // Tải danh sách lịch đặt phòng
+      async function loadRooms() {
+        const roomsList = document.getElementById("roomsList");
+        roomsList.innerHTML = "<p>Đang tải...</p>";
+
+        try {
+          const q = query(collection(db, "bookings"), orderBy("bookingDate", "desc"));
+          const querySnapshot = await getDocs(q);
+
+          if (querySnapshot.empty) {
+            roomsList.innerHTML = "<p class='empty-message'>Chưa có lịch đặt phòng nào.</p>";
+            return;
+          }
+
+          let html = "";
+          querySnapshot.forEach((docSnap) => {
+            const booking = docSnap.data();
+            const id = docSnap.id;
+
+            // Format ngày
+            const date = new Date(booking.bookingDate);
+            const dateStr = date.toLocaleDateString('vi-VN', { 
+              weekday: 'long', 
+              year: 'numeric', 
+              month: 'long', 
+              day: 'numeric' 
+            });
+
+            html += `
+              <div class="room-card">
+                <div class="room-header">
+                  <h3>${booking.roomName}</h3>
+                  <div class="room-actions">
+                    <button class="btn-edit" onclick="editRoom('${id}')">Sửa</button>
+                    <button class="btn-delete" onclick="deleteRoom('${id}')">Xóa</button>
+                  </div>
+                </div>
+                <div class="room-details">
+                  <p><strong>📅 Ngày:</strong> ${dateStr}</p>
+                  <p><strong>🕐 Thời gian:</strong> ${booking.startTime} - ${booking.endTime}</p>
+                  <p><strong>📝 Mục đích:</strong> ${booking.purpose}</p>
+                  ${booking.notes ? `<p><strong>💬 Ghi chú:</strong> ${booking.notes}</p>` : ''}
+                  <p class="user-info"><strong>👤 Người đặt:</strong> ${booking.userEmail}</p>
+                </div>
+              </div>
+            `;
+          });
+
+          roomsList.innerHTML = html;
+        } catch (error) {
+          roomsList.innerHTML = `<p class='error-message'>Lỗi tải dữ liệu: ${error.message}</p>`;
+        }
+      }
+
+      // Sửa lịch đặt phòng
+      window.editRoom = async (id) => {
+        window.location.href = `edit-room.html?id=${id}`;
+      };
+
+      // Xóa lịch đặt phòng
+      window.deleteRoom = async (id) => {
+        if (confirm("Bạn có chắc chắn muốn xóa lịch đặt phòng này?")) {
+          try {
+            await deleteDoc(doc(db, "bookings", id));
+            alert("Xóa thành công!");
+            loadRooms();
+          } catch (error) {
+            alert("Lỗi: " + error.message);
+          }
+        }
+      };
+
+      // Tìm kiếm
+      document.getElementById("searchInput").addEventListener("input", (e) => {
+        const searchTerm = e.target.value.toLowerCase();
+        const roomCards = document.querySelectorAll(".room-card");
+
+        roomCards.forEach((card) => {
+          const text = card.textContent.toLowerCase();
+          card.style.display = text.includes(searchTerm) ? "block" : "none";
+        });
+      });
+    </script>
+  </body>
+</html>

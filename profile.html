@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Thông tin cá nhân - Quản lý Phòng học</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/reset-css@5.0.2/reset.min.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./assets/css/syle.css" />
+    <link rel="stylesheet" href="./assets/css/style_profile.css" />
+  </head>
+  <body>
+    <div class="container">
+      <!-- Header -->
+      <header class="header">
+        <h1>Hệ thống Quản lý Lịch Phòng học</h1>
+        <div class="header-actions">
+          <button onclick="window.location.href='add-room.html'" class="btn btn-add">
+            + Đặt lịch phòng
+          </button>
+          <button onclick="window.location.href='profile.html'" class="btn btn-secondary">
+            👤 Thông tin cá nhân
+          </button>
+          <span id="userEmail"></span>
+          <button id="logoutBtn" class="btn btn-secondary">Đăng xuất</button>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="main-content">
+        <div class="profile-container">
+          <div class="profile-header">
+            <div class="avatar-section">
+              <div class="avatar-wrapper">
+                <img id="avatarPreview" src="https://via.placeholder.com/150/1a73e8/ffffff?text=Avatar" alt="Avatar" />
+                <div class="avatar-overlay">
+                  <label for="avatarInput" class="avatar-upload-btn">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                      <circle cx="12" cy="13" r="4"></circle>
+                    </svg>
+                    <span>Đổi ảnh</span>
+                  </label>
+                  <input type="file" id="avatarInput" accept="image/*" style="display: none;" />
+                </div>
+              </div>
+              <button type="button" id="removeAvatarBtn" class="btn-remove-avatar" style="display: none;">
+                Xóa ảnh
+              </button>
+            </div>
+          </div>
+
+          <div class="profile-form">
+            <div class="form-section">
+              <h2>Thông tin cơ bản</h2>
+              <div class="form-group">
+                <label for="fullName">Họ và tên:</label>
+                <input type="text" id="fullName" required placeholder="Nhập họ và tên" />
+              </div>
+              <div class="form-group">
+                <label for="birthDate">Ngày sinh:</label>
+                <input type="date" id="birthDate" required />
+              </div>
+              <div class="form-group">
+                <label for="email">Email:</label>
+                <input type="email" id="email" disabled />
+              </div>
+              <div class="form-group">
+                <label for="phone">Số điện thoại:</label>
+                <input type="tel" id="phone" placeholder="Nhập số điện thoại (không bắt buộc)" />
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="button" id="saveBtn" class="btn btn-primary">
+                Lưu thay đổi
+              </button>
+              <button type="button" class="btn btn-secondary" onclick="window.location.href='index.html'">
+                Hủy
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Footer -->
+      <footer class="footer">
+        <div class="footer-content">
+          <p>&copy; 2025 Hệ thống Quản lý Lịch Phòng học. All rights reserved.</p>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+      import {
+        getAuth,
+        onAuthStateChanged,
+        signOut,
+        updateProfile,
+      } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+      import {
+        getFirestore,
+        doc,
+        getDoc,
+        setDoc,
+      } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyBopXvAD-MSkEv_3IwqllbUA2dUXX3InNs",
+        authDomain: "jsi36-dedb3.firebaseapp.com",
+        projectId: "jsi36-dedb3",
+        storageBucket: "jsi36-dedb3.firebasestorage.app",
+        messagingSenderId: "708584713401",
+        appId: "1:708584713401:web:feb4903c40150ac3ae3f68",
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const db = getFirestore(app);
+
+      let currentUser = null;
+      let selectedFile = null;
+      let currentAvatarUrl = null;
+
+      // Kiểm tra đăng nhập
+      onAuthStateChanged(auth, (user) => {
+        if (user) {
+          currentUser = user;
+          document.getElementById("userEmail").textContent = user.email;
+          loadUserProfile();
+        } else {
+          window.location.href = "login.html";
+        }
+      });
+
+      // Đăng xuất
+      document.getElementById("logoutBtn").addEventListener("click", async () => {
+        await signOut(auth);
+      });
+
+      // Tải thông tin người dùng
+      async function loadUserProfile() {
+        try {
+          const docRef = doc(db, "users", currentUser.uid);
+          const docSnap = await getDoc(docRef);
+
+          if (docSnap.exists()) {
+            const userData = docSnap.data();
+            document.getElementById("fullName").value = userData.fullName || "";
+            document.getElementById("birthDate").value = userData.birthDate || "";
+            document.getElementById("phone").value = userData.phone || "";
+            
+            if (userData.avatarUrl) {
+              currentAvatarUrl = userData.avatarUrl;
+              document.getElementById("avatarPreview").src = userData.avatarUrl;
+              document.getElementById("removeAvatarBtn").style.display = "block";
+            }
+          }
+          
+          document.getElementById("email").value = currentUser.email;
+        } catch (error) {
+          console.error("Lỗi tải dữ liệu:", error);
+        }
+      }
+
+      // Xử lý chọn ảnh
+      document.getElementById("avatarInput").addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          // Kiểm tra kích thước file (tối đa 5MB)
+          if (file.size > 5 * 1024 * 1024) {
+            alert("Kích thước ảnh không được vượt quá 5MB!");
+            return;
+          }
+
+          // Kiểm tra loại file
+          if (!file.type.startsWith("image/")) {
+            alert("Vui lòng chọn file ảnh!");
+            return;
+          }
+
+          selectedFile = file;
+
+          // Preview ảnh
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            document.getElementById("avatarPreview").src = e.target.result;
+            document.getElementById("removeAvatarBtn").style.display = "block";
+          };
+          reader.readAsDataURL(file);
+        }
+      });
+
+      // Xóa avatar
+      document.getElementById("removeAvatarBtn").addEventListener("click", async () => {
+        if (confirm("Bạn có chắc muốn xóa ảnh đại diện?")) {
+          try {
+            // Cập nhật Firestore
+            const docRef = doc(db, "users", currentUser.uid);
+            await setDoc(docRef, { avatarUrl: null }, { merge: true });
+
+            // Cập nhật Auth profile (chỉ displayName)
+            await updateProfile(currentUser, { 
+              displayName: currentUser.displayName 
+            });
+
+            // Reset UI
+            document.getElementById("avatarPreview").src = "https://via.placeholder.com/150/1a73e8/ffffff?text=Avatar";
+            document.getElementById("removeAvatarBtn").style.display = "none";
+            selectedFile = null;
+            currentAvatarUrl = null;
+
+            alert("Đã xóa ảnh đại diện!");
+          } catch (error) {
+            alert("Lỗi xóa ảnh: " + error.message);
+          }
+        }
+      });
+
+      // Lưu thông tin
+      document.getElementById("saveBtn").addEventListener("click", async () => {
+        const fullName = document.getElementById("fullName").value.trim();
+        const birthDate = document.getElementById("birthDate").value;
+        const phone = document.getElementById("phone").value.trim();
+
+        // Validation
+        if (!fullName) {
+          alert("Vui lòng nhập họ và tên!");
+          return;
+        }
+        if (!birthDate) {
+          alert("Vui lòng chọn ngày sinh!");
+          return;
+        }
+
+        try {
+          let avatarUrl = currentAvatarUrl;
+
+          // Lưu ảnh vào Firestore dạng base64 nếu có ảnh mới
+          if (selectedFile) {
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+              try {
+                // Lưu base64 vào Firestore
+                const base64Image = e.target.result;
+                
+                // Cập nhật Firestore với base64
+                const docRef = doc(db, "users", currentUser.uid);
+                await setDoc(
+                  docRef,
+                  {
+                    fullName: fullName,
+                    birthDate: birthDate,
+                    phone: phone,
+                    avatarUrl: base64Image,
+                    email: currentUser.email,
+                    updatedAt: new Date().toISOString(),
+                  },
+                  { merge: true }
+                );
+
+                // Cập nhật Auth profile (chỉ displayName, không lưu photoURL vì base64 quá dài)
+                await updateProfile(currentUser, {
+                  displayName: fullName,
+                });
+
+                alert("Cập nhật thông tin thành công!");
+                selectedFile = null;
+                currentAvatarUrl = base64Image;
+              } catch (error) {
+                alert("Có lỗi xảy ra: " + error.message);
+              }
+            };
+            reader.readAsDataURL(selectedFile);
+            return;
+          }
+
+          // Cập nhật Firestore nếu không có ảnh mới
+          const docRef = doc(db, "users", currentUser.uid);
+          await setDoc(
+            docRef,
+            {
+              fullName: fullName,
+              birthDate: birthDate,
+              phone: phone,
+              avatarUrl: avatarUrl,
+              email: currentUser.email,
+              updatedAt: new Date().toISOString(),
+            },
+            { merge: true }
+          );
+
+          // Cập nhật Auth profile
+          await updateProfile(currentUser, {
+            displayName: fullName,
+            photoURL: avatarUrl,
+          });
+
+          alert("Cập nhật thông tin thành công!");
+          selectedFile = null;
+          currentAvatarUrl = avatarUrl;
+        } catch (error) {
+          alert("Có lỗi xảy ra: " + error.message);
+        }
+      });
+    </script>
+  </body>
+</html>
